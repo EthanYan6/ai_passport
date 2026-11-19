@@ -16,6 +16,7 @@
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "mbedtls/md.h"
 #include "mbedtls/sha256.h"
 #include "cJSON.h"
@@ -27,7 +28,7 @@
 
 static const char *TAG = "ark_client";
 
-#define RESP_MAX 8192
+#define RESP_MAX 4096
 #define PAYLOAD "{}"
 
 static const char *const AFP_KEYS[ARK_WINDOWS] = {
@@ -133,11 +134,17 @@ static esp_err_t ark_post(const char *host, const char *action,
         .buffer_size = 2048,
         .buffer_size_tx = 1024,
     };
+    *resp = malloc(RESP_MAX + 1);
+    if (!*resp) return ESP_ERR_NO_MEM;
+
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if (!client) return ESP_FAIL;
+    if (!client) {
+        free(*resp);
+        *resp = NULL;
+        return ESP_FAIL;
+    }
 
     esp_err_t err = ESP_OK;
-    *resp = NULL;
     do {
         esp_http_client_set_method(client, HTTP_METHOD_POST);
         esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -145,7 +152,8 @@ static esp_err_t ark_post(const char *host, const char *action,
         esp_http_client_set_header(client, "X-Content-Sha256", payload_hash);
         esp_http_client_set_header(client, "Authorization", auth);
 
-        if (esp_http_client_open(client, (int)strlen(PAYLOAD)) != ESP_OK) {
+        esp_err_t oerr = esp_http_client_open(client, (int)strlen(PAYLOAD));
+        if (oerr != ESP_OK) {
             err = ESP_FAIL;
             break;
         }
@@ -153,7 +161,7 @@ static esp_err_t ark_post(const char *host, const char *action,
             err = ESP_FAIL;
             break;
         }
-        esp_http_client_fetch_headers(client);
+        int hdr = esp_http_client_fetch_headers(client);
         int status = esp_http_client_get_status_code(client);
         if (status != 200) {
             ESP_LOGW(TAG, "%s HTTP %d", action, status);
@@ -161,19 +169,13 @@ static esp_err_t ark_post(const char *host, const char *action,
             break;
         }
 
-        char *buf = malloc(RESP_MAX + 1);
-        if (!buf) {
-            err = ESP_ERR_NO_MEM;
-            break;
-        }
         int total = 0;
         int n;
         while (total < RESP_MAX &&
-               (n = esp_http_client_read(client, buf + total, RESP_MAX - total)) > 0) {
+               (n = esp_http_client_read(client, *resp + total, RESP_MAX - total)) > 0) {
             total += n;
         }
-        buf[total] = '\0';
-        *resp = buf;
+        (*resp)[total] = '\0';
     } while (0);
 
     esp_http_client_close(client);

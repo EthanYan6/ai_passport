@@ -33,7 +33,10 @@ idf.py -p COMx flash monitor
 
 ### 智谱 zcode
 
-填写国内版智谱开放平台 API Key，设备查询 GLM Coding Plan 用量。
+两种用法，设备按已保存的凭据自动选择：
+
+- **GLM Coding Plan（Lite/Pro/Max）**：填写国内版智谱开放平台 API Key，设备查询 quota/limit 接口的窗口用量（近 5 小时 / 每周 / MCP 月度）。套餐标签为选填的兜底显示文案。
+- **ZCode Start Plan（体验套餐）**：无需填 Key。设备 zcode 页在未登录时显示登录二维码，手机扫码完成 BigModel 账号登录后，自动通过 ZCode 会话查询按模型分桶的每日额度（GLM-5.3 / GLM-5.3-Flash 等）。会话令牌过期后页面会再次出现二维码，扫一次即可续期。
 
 ### 阿里云百炼 Coding Plan
 

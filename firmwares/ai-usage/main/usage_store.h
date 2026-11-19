@@ -13,6 +13,9 @@
 #define USAGE_ARK_HOST_MAX 96
 #define USAGE_ARK_PLAN_MAX 32
 #define USAGE_ZCODE_KEY_MAX 128
+#define USAGE_ZCODE_PLAN_MAX 32
+#define USAGE_ZCODE_JWT_MAX 1024
+#define USAGE_ZCODE_DEVID_MAX 40
 #define USAGE_BAILIAN_AK_MAX 128
 #define USAGE_BAILIAN_SK_MAX 128
 
@@ -39,6 +42,16 @@ bool usage_store_has_ark(void);
 esp_err_t usage_store_get_zcode_key(char *key, size_t key_len);
 esp_err_t usage_store_set_zcode_key(const char *key);
 bool usage_store_has_zcode(void);
+
+// 套餐标签：门户手填的兜底显示文案；接口返回的标签优先
+esp_err_t usage_store_get_zcode_plan(char *plan, size_t plan_len);
+esp_err_t usage_store_set_zcode_plan(const char *plan);
+
+// ZCode Start Plan 的会话令牌（设备扫码登录流获得）与登录用设备 ID
+esp_err_t usage_store_get_zcode_jwt(char *jwt, size_t jwt_len);
+esp_err_t usage_store_set_zcode_jwt(const char *jwt);
+esp_err_t usage_store_get_zcode_devid(char *devid, size_t devid_len);
+esp_err_t usage_store_set_zcode_devid(const char *devid);
 
 // ---------------- 阿里云百炼 AK/SK（命名空间 "bailian"） ----------------
 esp_err_t usage_store_get_bailian(char *ak, size_t ak_len,

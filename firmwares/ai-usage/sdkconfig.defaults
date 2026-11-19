@@ -25,18 +25,36 @@ CONFIG_LV_FONT_MONTSERRAT_20=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_40=y
 # LVGL 内置 malloc 池大小(字节)。它是独立静态区、不与系统堆共享,配大了会白白占用 RAM。
-# 沿用 pc-monitor 验证过的 32KB，为 TLS/SSH 握手保留系统堆空间。
+# 24KB：ark+zcode 双 TLS 客户端共享系统堆，32KB 池占 BSS 过多导致握手 OOM。
 # 注意:LVGL 9.6 已废弃 LV_MEM_SIZE_KILOBYTES,必须直接配 LV_MEM_SIZE 字节数。
-CONFIG_LV_MEM_SIZE=32768
+CONFIG_LV_MEM_SIZE=24576
 
 # --- 系统 ---
 CONFIG_FREERTOS_HZ=1000
 
+# --- 不启用 IPv6 ---
+# 设备纯 IPv4 使用。双栈 CDN 域名（如 open.bigmodel.cn）的 AAAA 记录会让
+# esp-tls 拿第一个解析结果（IPv6）去连，设备无 v6 路由即 ESP_ERR_HTTP_CONNECT。
+# 关掉 lwIP IPv6 栈，getaddrinfo 只回 A 记录。
+CONFIG_LWIP_IPV6=
+
 # --- TLS:用证书 bundle 校验公共 CA(ark/bigmodel 都是公共证书),免去逐站点嵌证书 ---
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+
+# TLS 输入缓冲保持默认 16384：zcode 证书链（2048+3072+4096 位）DER 编码后
+# >4KB，4096 装不下会报 -0x7100（SSL_ALLOC_FAILED）。输出缓冲降到 4096。
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_PEER_CERT=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
 
 # --- wolfSSH:让 wolfssl 组件的 user_settings 打开 WOLFSSL_WOLFSSH(SSH KDF 等) ---
 CONFIG_ESP_ENABLE_WOLFSSH=y
 
 # --- 不用蓝牙(关闭省 flash/RAM) ---
 CONFIG_BT_ENABLED=n
+
+# --- RSA 大数运算走硬件加速器 ---
+# ESP32-C3 硬件 RSA 上限 3072 位，2048/3072 位走硬件省堆；4096 位回退软件。
+# 关闭硬件时软件 RSA 验签堆需求大，ark+zcode 双客户端共享小堆时间歇 OOM。
+CONFIG_MBEDTLS_HARDWARE_MPI=y

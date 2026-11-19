@@ -325,19 +325,25 @@ static void send_portal_page(int sock)
         ak, sk, host, plan);
 
     // ---- 卡 3：智谱 API Key ----
-    char zkey[USAGE_ZCODE_KEY_MAX] = { 0 };
+    char zkey[USAGE_ZCODE_KEY_MAX] = { 0 }, zplan[USAGE_ZCODE_PLAN_MAX] = { 0 };
     usage_store_get_zcode_key(zkey, sizeof(zkey));
+    usage_store_get_zcode_plan(zplan, sizeof(zplan));
     send_frag(sock,
         "<div class='card'><h2>3. 智谱 zcode（GLM Coding Plan 用量）</h2>"
         "<input id='zkey' type='password' value='%s' placeholder='API Key'>"
-        "<button onclick=\"savezcode()\">保存智谱 Key</button>"
+        "<input id='zplan' value='%s' maxlength='31' "
+        "placeholder='套餐标签（如 start，可留空）'>"
+        "<button onclick=\"savezcode()\">保存智谱</button>"
         "<div class='msg' id='zmsg'></div>"
-        "<p class='hint'>bigmodel.cn 控制台 → API Key。仅支持国内版。</p>"
+        "<p class='hint'>GLM Coding Plan：填 bigmodel.cn 控制台的 API Key。"
+        "ZCode Start Plan：无需填 Key，设备 zcode 页会显示登录二维码，"
+        "手机扫码即用。套餐标签为可选的兜底显示，接口返回套餐名时以接口为准。</p>"
         "<script>function savezcode(){"
         "fetch('/zcode',{method:'POST',body:"
-        "'apikey='+encodeURIComponent(document.getElementById('zkey').value)});"
+        "'apikey='+encodeURIComponent(document.getElementById('zkey').value)"
+        "+'&plan='+encodeURIComponent(document.getElementById('zplan').value)});"
         "document.getElementById('zmsg').textContent='已保存 ✓'}</script></div>",
-        zkey);
+        zkey, zplan);
 
     // ---- 卡 4：阿里云百炼 Coding Plan（AK/SK 自动换取控制台令牌） ----
     send_lit(sock,
@@ -582,9 +588,14 @@ static void handle_zcode(int sock, const char *body)
 {
     char key[USAGE_ZCODE_KEY_MAX] = { 0 };
     bool has_key = form_get(body, "apikey", key, sizeof(key));
+    char plan[USAGE_ZCODE_PLAN_MAX] = { 0 };
+    bool has_plan = form_get(body, "plan", plan, sizeof(plan));
     char okey[USAGE_ZCODE_KEY_MAX] = { 0 };
+    char oplan[USAGE_ZCODE_PLAN_MAX] = { 0 };
     usage_store_get_zcode_key(okey, sizeof(okey));
+    usage_store_get_zcode_plan(oplan, sizeof(oplan));
     usage_store_set_zcode_key(has_key ? key : okey);
+    usage_store_set_zcode_plan(has_plan ? plan : oplan);
     usage_store_get_zcode_key(okey, sizeof(okey));
     ESP_LOGI(TAG, "智谱 Key 已保存 (长度 %u)", (unsigned)strlen(okey));
     static const char ok[] = "OK";

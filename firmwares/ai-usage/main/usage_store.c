@@ -3,7 +3,8 @@
 // 命名空间：
 //   wifi    ssid/pass      配网门户写入，wifi_manager 读取
 //   ark     ak/sk/host/plan 火山方舟 V4 签名密钥与套餐标签（host 可选）
-//   zcode   apikey         智谱 GLM Coding Plan 用量查询密钥
+//   zcode   apikey/plan    智谱 GLM Coding Plan 查询密钥与兜底套餐标签
+//           zjwt/zdevid    ZCode Start Plan 会话令牌与登录设备 ID（扫码登录流获得）
 //   bailian ak/sk          阿里云百炼控制台查询凭据
 //   server  srvN/*         SSH 服务器地址、端口与凭据
 //   ui      refresh/show_* 自动刷新间隔（秒）、平台页显示开关（u8，1=显示）
@@ -138,6 +139,36 @@ esp_err_t usage_store_set_zcode_key(const char *key)
 bool usage_store_has_zcode(void)
 {
     return has_str("zcode", "apikey");
+}
+
+esp_err_t usage_store_get_zcode_plan(char *plan, size_t plan_len)
+{
+    return get_str("zcode", "plan", plan, plan_len);
+}
+
+esp_err_t usage_store_set_zcode_plan(const char *plan)
+{
+    return set_str("zcode", "plan", plan ? plan : "");
+}
+
+esp_err_t usage_store_get_zcode_jwt(char *jwt, size_t jwt_len)
+{
+    return get_str("zcode", "zjwt", jwt, jwt_len);
+}
+
+esp_err_t usage_store_set_zcode_jwt(const char *jwt)
+{
+    return set_str("zcode", "zjwt", jwt ? jwt : "");
+}
+
+esp_err_t usage_store_get_zcode_devid(char *devid, size_t devid_len)
+{
+    return get_str("zcode", "zdevid", devid, devid_len);
+}
+
+esp_err_t usage_store_set_zcode_devid(const char *devid)
+{
+    return set_str("zcode", "zdevid", devid ? devid : "");
 }
 
 // ---------------- 阿里云百炼 Coding Plan ----------------

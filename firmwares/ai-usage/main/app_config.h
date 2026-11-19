@@ -23,7 +23,7 @@
 #define APP_ARK_ACTION_PRIMARY "GetCodingPlanUsage"   // Coding Plan 个人版
 #define APP_ARK_ACTION_FALLBACK "GetAFPUsage"         // Agent Plan 个人版
 #define APP_ARK_API_VERSION "2024-01-01"
-#define APP_ARK_HTTP_TIMEOUT_MS 10000
+#define APP_ARK_HTTP_TIMEOUT_MS 25000
 
 // ---------------- 阿里云百炼 Coding Plan ----------------
 // 官方 CLI 使用的 OpenAPI 与控制台网关（设备端不暴露密钥）。
@@ -42,6 +42,17 @@
     "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
 // 认证头直接放 API Key 本体（无 Bearer 前缀），与官方/cc-switch 脚本一致。
 #define APP_ZCODE_HTTP_TIMEOUT_MS 10000
+
+// ZCode Start Plan（体验套餐）：会话 JWT 余额查询与设备扫码登录流。
+// bigmodel 账号没有 GLM Coding Plan（只有 Start Plan）时 quota/limit 会
+// 报"没有配置 coding plan"，需走 zcode.z.ai 的登录流换取会话令牌。
+#define APP_ZCODE_SITE "https://zcode.z.ai"
+#define APP_ZCODE_BALANCE_URL \
+    APP_ZCODE_SITE "/api/v1/zcode-plan/billing/balance?app_version=" APP_ZCODE_APP_VER
+#define APP_ZCODE_LOGIN_INIT_URL APP_ZCODE_SITE "/api/v1/oauth/cli/init"
+#define APP_ZCODE_LOGIN_POLL_URL APP_ZCODE_SITE "/api/v1/oauth/cli/poll/"
+#define APP_ZCODE_APP_VER "3.18.2"
+#define APP_ZCODE_LOGIN_POLL_S 3    // 登录轮询节奏（服务端建议 2s，放宽一点）
 
 // ---------------- 服务器 SSH 监控 ----------------
 // 一条 exec 命令采集全部数据（两次 /proc/stat 采样算 CPU，procfs 内存，
