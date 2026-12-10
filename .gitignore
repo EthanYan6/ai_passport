@@ -17,3 +17,9 @@ folotoy-ai-passport-publisher.zip
 ark_config.json
 # ESP-IDF 校验构建目录（同 build，不纳入版本库）
 firmwares/*/build-validation/
+
+# 发布存档（最近一次提交的固件/封面/文案副本，本地保留）
+firmwares/*/release/
+
+# 本地会话计划（需要纳管时用 git add -f）
+.zcode/

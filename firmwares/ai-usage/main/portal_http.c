@@ -301,28 +301,34 @@ static void send_portal_page(int sock)
 
     // ---- 卡 2：火山方舟密钥 ----
     char ak[USAGE_ARK_AK_MAX] = { 0 }, sk[USAGE_ARK_SK_MAX] = { 0 },
-         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 };
+         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 },
+         title[USAGE_ARK_TITLE_MAX] = { 0 };
     usage_store_get_ark(ak, sizeof(ak), sk, sizeof(sk), host, sizeof(host));
     usage_store_get_ark_plan(plan, sizeof(plan));
+    usage_store_get_ark_title(title, sizeof(title));
     if (!host[0]) host[0] = '\0';   // 留空用固件默认
     send_frag(sock,
         "<div class='card'><h2>2. 火山方舟（Coding Plan 用量）</h2>"
         "<input id='ak' value='%s' placeholder='AccessKey (AK)'>"
         "<input id='sk' type='password' value='%s' placeholder='SecretKey (SK)'>"
         "<input id='host' value='%s' placeholder='Host（可留空）'>"
+        "<input id='title' value='%s' maxlength='31' "
+        "placeholder='页面大标题（默认 Coding Plan）'>"
         "<input id='plan' value='%s' maxlength='31' placeholder='套餐标签（默认 pro）'>"
         "<button onclick=\"saveark()\">保存火山密钥</button>"
         "<div class='msg' id='amsg'></div>"
         "<p class='hint'>火山引擎控制台 → 访问控制 IAM → API 访问密钥。"
-        "用量接口与 pc-monitor bridge 相同（V4 签名）。</p>"
+        "用量接口与 pc-monitor bridge 相同（V4 签名）。"
+        "大标题留空恢复默认，过长时设备自动缩小字号。</p>"
         "<script>function saveark(){"
         "fetch('/ark',{method:'POST',body:"
         "'ak='+encodeURIComponent(document.getElementById('ak').value)"
         "+'&sk='+encodeURIComponent(document.getElementById('sk').value)"
         "+'&host='+encodeURIComponent(document.getElementById('host').value)"
+        "+'&title='+encodeURIComponent(document.getElementById('title').value)"
         "+'&plan='+encodeURIComponent(document.getElementById('plan').value)});"
         "document.getElementById('amsg').textContent='已保存 ✓'}</script></div>",
-        ak, sk, host, plan);
+        ak, sk, host, title, plan);
 
     // ---- 卡 3：智谱 API Key ----
     char zkey[USAGE_ZCODE_KEY_MAX] = { 0 }, zplan[USAGE_ZCODE_PLAN_MAX] = { 0 };
@@ -556,22 +562,27 @@ static void handle_save(int sock, const char *body)
 static void handle_ark(int sock, const char *body)
 {
     char ak[USAGE_ARK_AK_MAX] = { 0 }, sk[USAGE_ARK_SK_MAX] = { 0 },
-         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 };
+         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 },
+         title[USAGE_ARK_TITLE_MAX] = { 0 };
     // 字段在请求体中缺失（body 不完整）时保留 NVS 原值，防止误清空；
-    // 字段存在但为空则是表单本意（host 可留空清掉覆盖值）。
+    // 字段存在但为空则是表单本意（host/title/plan 可留空恢复默认）。
     bool has_ak = form_get(body, "ak", ak, sizeof(ak));
     bool has_sk = form_get(body, "sk", sk, sizeof(sk));
     bool has_host = form_get(body, "host", host, sizeof(host));
     bool has_plan = form_get(body, "plan", plan, sizeof(plan));
+    bool has_title = form_get(body, "title", title, sizeof(title));
     char oak[USAGE_ARK_AK_MAX] = { 0 }, osk[USAGE_ARK_SK_MAX] = { 0 },
-         ohost[USAGE_ARK_HOST_MAX] = { 0 }, oplan[USAGE_ARK_PLAN_MAX] = { 0 };
+         ohost[USAGE_ARK_HOST_MAX] = { 0 }, oplan[USAGE_ARK_PLAN_MAX] = { 0 },
+         otitle[USAGE_ARK_TITLE_MAX] = { 0 };
     usage_store_get_ark(oak, sizeof(oak), osk, sizeof(osk),
                         ohost, sizeof(ohost));
     usage_store_get_ark_plan(oplan, sizeof(oplan));
+    usage_store_get_ark_title(otitle, sizeof(otitle));
     usage_store_set_ark(has_ak ? ak : oak,
                         has_sk ? sk : osk,
                         has_host ? host : ohost);
     usage_store_set_ark_plan(has_plan ? plan : oplan);
+    usage_store_set_ark_title(has_title ? title : otitle);
     usage_store_get_ark(oak, sizeof(oak), osk, sizeof(osk),
                         ohost, sizeof(ohost));
     ESP_LOGI(TAG, "火山密钥已保存 (ak len %u sk len %u)",

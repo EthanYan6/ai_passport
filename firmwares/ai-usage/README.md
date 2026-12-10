@@ -29,7 +29,7 @@ idf.py -p COMx flash monitor
 
 ### 火山方舟
 
-填写 Access Key ID / Secret Access Key（AK/SK），可修改 Host 与套餐标签。设备通过 V4 签名查询用量，已保存的密钥不会回显。
+填写 Access Key ID / Secret Access Key（AK/SK），可修改 Host、页面大标题与套餐标签。页面大标题默认 `Coding Plan`，留空恢复默认，过长时设备自动缩小字号；套餐标签默认 `pro`，接口返回 PlanType 时以接口为准。设备通过 V4 签名查询用量，已保存的密钥不会回显。
 
 ### 智谱 zcode
 

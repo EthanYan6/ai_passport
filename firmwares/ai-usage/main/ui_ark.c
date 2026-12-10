@@ -1,22 +1,32 @@
 // main/ui_ark.c —— 火山方舟用量页实现
 //
 // 布局（页容器 240x262，深色底）：
-//   大标题 "Coding Plan"（宽度受限自动降字号）+ 火山方舟/套餐 chips
+//   大标题（门户可配，缺省 "Coding Plan"，宽度受限自动降字号）
+//   + 火山方舟/套餐 chips（套餐 chip 宽度随内容自适应）
 //   3 个窗口行：标题 + 右侧重置倒计时 + 进度条 + 百分比 + 三角位置标记
 #include "ui_ark.h"
 #include "ui_common.h"
+#include "usage_store.h"
 
 #include <stdio.h>
+#include <string.h>
 
 // 大标题止步于顶栏电池标签（右对齐 ~40px）之外
 #define ARK_TITLE_W_MAX 180
+// 套餐 chip 左缘 86，页宽 240，右侧留 10 → 自适应宽度上限
+#define ARK_CHIP_X 86
+#define ARK_CHIP_W_MAX 144
 
 static lv_obj_t *s_title;
 static lv_obj_t *s_plan_chip;
+static char s_title_txt[USAGE_ARK_TITLE_MAX];
+static char s_plan_last[ARK_PLAN_MAX];
 static lv_obj_t *s_reset[ARK_WINDOWS];
 static lv_obj_t *s_bar[ARK_WINDOWS];
 static lv_obj_t *s_pct[ARK_WINDOWS];
 static lv_obj_t *s_marker[ARK_WINDOWS];
+
+static void set_title_font(const char *title);
 
 void ui_ark_build(lv_obj_t *p)
 {
@@ -25,12 +35,18 @@ void ui_ark_build(lv_obj_t *p)
     static const lv_point_precise_t marker_points[] = {
         { 0, 6 }, { 4, 0 }, { 8, 6 }, { 0, 6 }};
 
-    s_title = ui_put_label(p, "Coding Plan", 10, 0, &lv_font_montserrat_40, C_TEXT);
+    // 页面切换会销毁重建本页：标题重读 NVS（配网门户可能改过）
+    usage_store_get_ark_title(s_title_txt, sizeof(s_title_txt));
+    s_plan_last[0] = '\0';
+
+    s_title = ui_put_label(p, s_title_txt, 10, 0, &lv_font_montserrat_40, C_TEXT);
     lv_obj_set_width(s_title, ARK_TITLE_W_MAX);
     lv_label_set_long_mode(s_title, LV_LABEL_LONG_DOT);
+    set_title_font(s_title_txt);
 
     ui_make_chip(p, "火山方舟", 10, 50, 68, C_CYAN);
-    s_plan_chip = ui_make_chip(p, "--", 86, 50, 60, C_AMBER);
+    s_plan_chip = ui_make_chip(p, "--", ARK_CHIP_X, 50, 60, C_AMBER);
+    lv_label_set_long_mode(s_plan_chip, LV_LABEL_LONG_DOT);
 
     for (int i = 0; i < ARK_WINDOWS; i++) {
         int y = 86 + i * 58;
@@ -87,6 +103,23 @@ static void set_title_font(const char *title)
     lv_label_set_text(s_title, title);
 }
 
+// 套餐 chip 宽度随内容自适应（缩小/放大）：文字宽 + 左右留白，封顶页面右缘。
+// chip 框是文字 label 的父对象（ui_make_chip 返回 label）。
+static void fit_plan_chip(const char *text)
+{
+    lv_point_t size;
+    lv_text_get_size(&size, text, &app_font_14, 0, 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_EXPAND);
+    int w = (int)size.x + 12;
+    if (w < 36) {
+        w = 36;
+    }
+    if (w > ARK_CHIP_W_MAX) {
+        w = ARK_CHIP_W_MAX;
+    }
+    lv_obj_set_width(lv_obj_get_parent(s_plan_chip), w);
+}
+
 static void format_reset(lv_obj_t *lbl, long remain)
 {
     if (remain >= 86400) {
@@ -103,9 +136,14 @@ void ui_ark_render(const ark_data_t *d, long elapsed_s)
 {
     bool ok = d->valid && d->err == 0;
 
-    set_title_font("Coding Plan");
+    set_title_font(s_title_txt);
 
-    lv_label_set_text(s_plan_chip, d->plan[0] ? d->plan : "--");
+    const char *plan = d->plan[0] ? d->plan : "--";
+    if (strcmp(plan, s_plan_last) != 0) {
+        strlcpy(s_plan_last, plan, sizeof(s_plan_last));
+        lv_label_set_text(s_plan_chip, plan);
+        fit_plan_chip(plan);
+    }
 
     for (int i = 0; i < ARK_WINDOWS; i++) {
         bool has = ok && d->has_win[i] && d->quota[i] > 0.0f;

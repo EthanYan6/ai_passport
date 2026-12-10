@@ -12,6 +12,7 @@
 #define USAGE_ARK_SK_MAX 128
 #define USAGE_ARK_HOST_MAX 96
 #define USAGE_ARK_PLAN_MAX 32
+#define USAGE_ARK_TITLE_MAX 32
 #define USAGE_ZCODE_KEY_MAX 128
 #define USAGE_ZCODE_PLAN_MAX 32
 #define USAGE_ZCODE_JWT_MAX 1024
@@ -36,6 +37,10 @@ esp_err_t usage_store_get_ark(char *ak, size_t ak_len,
 esp_err_t usage_store_set_ark(const char *ak, const char *sk, const char *host);
 esp_err_t usage_store_get_ark_plan(char *plan, size_t plan_len);
 esp_err_t usage_store_set_ark_plan(const char *plan);
+
+// 页面大标题：门户手填，缺省 "Coding Plan"；页内宽度受限自动降字号
+esp_err_t usage_store_get_ark_title(char *title, size_t title_len);
+esp_err_t usage_store_set_ark_title(const char *title);
 bool usage_store_has_ark(void);
 
 // ---------------- 智谱 zcode API Key（命名空间 "zcode"） ----------------

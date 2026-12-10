@@ -2,7 +2,9 @@
 //
 // 命名空间：
 //   wifi    ssid/pass      配网门户写入，wifi_manager 读取
-//   ark     ak/sk/host/plan 火山方舟 V4 签名密钥与套餐标签（host 可选）
+//   ark     ak/sk/host/plan/title
+//                          火山方舟 V4 签名密钥、套餐标签与页面大标题
+//                          （host/title 可选，title 缺省 "Coding Plan"）
 //   zcode   apikey/plan    智谱 GLM Coding Plan 查询密钥与兜底套餐标签
 //           zjwt/zdevid    ZCode Start Plan 会话令牌与登录设备 ID（扫码登录流获得）
 //   bailian ak/sk          阿里云百炼控制台查询凭据
@@ -117,6 +119,18 @@ esp_err_t usage_store_get_ark_plan(char *plan, size_t plan_len)
 esp_err_t usage_store_set_ark_plan(const char *plan)
 {
     return set_str("ark", "plan", plan ? plan : "");
+}
+
+esp_err_t usage_store_get_ark_title(char *title, size_t title_len)
+{
+    esp_err_t err = get_str("ark", "title", title, title_len);
+    if (!title[0]) strlcpy(title, "Coding Plan", title_len);
+    return err;
+}
+
+esp_err_t usage_store_set_ark_title(const char *title)
+{
+    return set_str("ark", "title", title ? title : "");
 }
 
 bool usage_store_has_ark(void)
