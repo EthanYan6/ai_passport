@@ -10,6 +10,7 @@
 typedef struct {
     bool valid;
     int err;                    // 0=成功 1=未配置密钥 2=获取失败 3=时间未同步
+    int kind;                   // 0=Coding Plan 1=Agent Plan（实际拿到数据的接口）
     char plan[ARK_PLAN_MAX];    // PlanType（如 "pro"），可为空
     bool has_win[ARK_WINDOWS];
     float quota[ARK_WINDOWS];   // Coding: Cap / AFP: Quota

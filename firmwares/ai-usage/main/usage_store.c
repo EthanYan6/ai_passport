@@ -123,14 +123,30 @@ esp_err_t usage_store_set_ark_plan(const char *plan)
 
 esp_err_t usage_store_get_ark_title(char *title, size_t title_len)
 {
+    // 不填默认：空串表示"第一行显示所选套餐类型"
     esp_err_t err = get_str("ark", "title", title, title_len);
-    if (!title[0]) strlcpy(title, "Coding Plan", title_len);
+    if (err != ESP_OK && title_len) title[0] = '\0';
     return err;
 }
 
 esp_err_t usage_store_set_ark_title(const char *title)
 {
     return set_str("ark", "title", title ? title : "");
+}
+
+esp_err_t usage_store_get_ark_kind(char *kind, size_t kind_len)
+{
+    esp_err_t err = get_str("ark", "kind", kind, kind_len);
+    if (err != ESP_OK || !kind[0]) {
+        strlcpy(kind, APP_ARK_KIND_DEFAULT, kind_len);
+    }
+    return err;
+}
+
+esp_err_t usage_store_set_ark_kind(const char *kind)
+{
+    const char *v = (kind && strcmp(kind, "agent") == 0) ? "agent" : "coding";
+    return set_str("ark", "kind", v);
 }
 
 bool usage_store_has_ark(void)
@@ -205,6 +221,67 @@ esp_err_t usage_store_set_bailian(const char *ak, const char *sk)
 bool usage_store_has_bailian(void)
 {
     return has_str("bailian", "ak");
+}
+
+esp_err_t usage_store_get_bailian_kind(char *kind, size_t kind_len)
+{
+    esp_err_t err = get_str("bailian", "kind", kind, kind_len);
+    if (err != ESP_OK || !kind[0]) {
+        strlcpy(kind, APP_BAILIAN_KIND_DEFAULT, kind_len);
+    }
+    return err;
+}
+
+esp_err_t usage_store_set_bailian_kind(const char *kind)
+{
+    // 只接受 token / coding（其余按默认 token 处理）
+    const char *v = (kind && strcmp(kind, "coding") == 0) ? "coding" : "token";
+    return set_str("bailian", "kind", v);
+}
+
+esp_err_t usage_store_get_bailian_tag(char *tag, size_t tag_len)
+{
+    esp_err_t err = get_str("bailian", "tag", tag, tag_len);
+    if (err != ESP_OK && tag_len) tag[0] = '\0';
+    return err;
+}
+
+esp_err_t usage_store_set_bailian_tag(const char *tag)
+{
+    return set_str("bailian", "tag", tag ? tag : "");
+}
+
+esp_err_t usage_store_get_bailian_label(int idx, char *label, size_t label_len)
+{
+    char key[4];
+    if (idx < 0 || idx >= USAGE_BAILIAN_LABELS) {
+        if (label_len) label[0] = '\0';
+        return ESP_ERR_INVALID_ARG;
+    }
+    snprintf(key, sizeof(key), "l%d", idx);
+    esp_err_t err = get_str("bailian", key, label, label_len);
+    if (err != ESP_OK) label[0] = '\0';
+    return err;
+}
+
+esp_err_t usage_store_set_bailian_label(int idx, const char *label)
+{
+    char key[4];
+    if (idx < 0 || idx >= USAGE_BAILIAN_LABELS) return ESP_ERR_INVALID_ARG;
+    snprintf(key, sizeof(key), "l%d", idx);
+    return set_str("bailian", key, label ? label : "");
+}
+
+esp_err_t usage_store_get_bailian_ws(char *ws, size_t ws_len)
+{
+    esp_err_t err = get_str("bailian", "ws", ws, ws_len);
+    if (err != ESP_OK && ws_len) ws[0] = '\0';
+    return err;
+}
+
+esp_err_t usage_store_set_bailian_ws(const char *ws)
+{
+    return set_str("bailian", "ws", ws ? ws : "");
 }
 
 // ---------------- 刷新间隔 ----------------

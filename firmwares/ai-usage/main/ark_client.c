@@ -314,7 +314,23 @@ void ark_client_fetch(ark_data_t *result)
     }
     const char *host = host_cfg[0] ? host_cfg : APP_ARK_HOST_DEFAULT;
 
-    if (fetch_action(host, ak, sk, APP_ARK_ACTION_PRIMARY, result)) return;
-    if (fetch_action(host, ak, sk, APP_ARK_ACTION_FALLBACK, result)) return;
+    // 按配网页选的套餐先查，另一种作为兜底
+    char kind[USAGE_ARK_KIND_MAX];
+    usage_store_get_ark_kind(kind, sizeof(kind));
+    bool agent = strcmp(kind, "agent") == 0;
+    const char *first = agent ? APP_ARK_ACTION_FALLBACK : APP_ARK_ACTION_PRIMARY;
+    const char *second = agent ? APP_ARK_ACTION_PRIMARY : APP_ARK_ACTION_FALLBACK;
+
+    if (fetch_action(host, ak, sk, first, result)) {
+        result->kind = strcmp(first, APP_ARK_ACTION_FALLBACK) == 0 ? 1 : 0;
+        ESP_LOGI(TAG, "选中 %s -> %s 成功 (kind=%d)", kind, first, result->kind);
+        return;
+    }
+    ESP_LOGW(TAG, "选中 %s 的 %s 无数据，回退 %s", kind, first, second);
+    if (fetch_action(host, ak, sk, second, result)) {
+        result->kind = strcmp(second, APP_ARK_ACTION_FALLBACK) == 0 ? 1 : 0;
+        ESP_LOGI(TAG, "回退 %s 成功 (kind=%d)", second, result->kind);
+        return;
+    }
     result->err = 2;
 }

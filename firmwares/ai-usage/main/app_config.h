@@ -25,6 +25,11 @@
 #define APP_ARK_API_VERSION "2024-01-01"
 #define APP_ARK_HTTP_TIMEOUT_MS 25000
 
+// 页面套餐类型（配网门户可选，存 NVS）：第一行大字显示对应文本
+#define APP_ARK_KIND_DEFAULT "agent"
+#define APP_ARK_TITLE_CODING "Coding Plan"
+#define APP_ARK_TITLE_AGENT "Agent Plan"
+
 // ---------------- 阿里云百炼 Coding Plan ----------------
 // 官方 CLI 使用的 OpenAPI 与控制台网关（设备端不暴露密钥）。
 // 与 bailian-cli 2.10.1 一致：OpenAPI AK/SK 换取控制台令牌，再查询真实额度
@@ -35,7 +40,40 @@
 #define APP_BAILIAN_CONSOLE_API "broadscope-bailian.codingPlan.queryCodingPlanInstanceInfoV2"
 #define APP_BAILIAN_CONSOLE_URL "https://bailian-cs.console.aliyun.com/cli/api.json?action=BroadScopeAspnGateway&product=sfm_bailian&api=" APP_BAILIAN_CONSOLE_API
 #define APP_BAILIAN_COMMODITY "sfm_codingplan_public_cn"
+
+// Token Plan（个人版，按月订阅 Credits）：与 Coding Plan 同一个控制台网关与令牌，
+// 只是 action 不同。响应只有 per<N>(Hour|Day|Week|Month)Percentage（0~1 小数）
+// 与 ...ResetTime（毫秒），没有已用/总额绝对值 —— 与 bailian-cli 2.25.0 一致。
+// action 里的 "/" 必须百分号编码，否则会被当作路径分隔符。
+#define APP_BAILIAN_TP_API "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage"
+#define APP_BAILIAN_TP_QUERY \
+    "zeldaHttp.apikeyMgr.%2Ftokenplan%2Fpersonal%2Fapi%2Fv2%2Fusage"
+#define APP_BAILIAN_TP_URL \
+    "https://bailian-cs.console.aliyun.com/cli/api.json?action=BroadScopeAspnGateway" \
+    "&product=sfm_bailian&api=" APP_BAILIAN_TP_QUERY
+
+// 页面显示缺省值（配网门户可覆盖，存 NVS）
+// 第一行大字是套餐类型：token = "Token Plan"，coding = "Coding Plan"
+#define APP_BAILIAN_KIND_DEFAULT "token"
+#define APP_BAILIAN_BRAND "阿里云百炼"
 #define APP_BAILIAN_HTTP_TIMEOUT_MS 10000
+
+// Token Plan 额度绝对值（Credits 已用/总额 + 订阅周期结束时间），
+// 与 bailian-cli 的 `token-plan quota` 用同一个控制台网关接口
+#define APP_BAILIAN_EQUITY_API \
+    "zeldaEasy.bailian-commerce.tokenPlan.queryTokenPlanEquityInfo"
+#define APP_BAILIAN_EQUITY_URL \
+    "https://bailian-cs.console.aliyun.com/cli/api.json?action=BroadScopeAspnGateway" \
+    "&product=sfm_bailian&api=" APP_BAILIAN_EQUITY_API
+
+// 模型用量统计（控制台"模型用量"页）：一次性给出本月 token 总量与缓存命中率。
+// 请求 Data = {reqDTO:{startTime,endTime,modelCallSource:"Online"}, cornerstoneParam}，
+// 响应 usages[] 的 key 有 total_token / input_token / input_token_cache_read 等。
+#define APP_BAILIAN_USAGE_API \
+    "zeldaEasy.bailian-telemetry.model.getModelUsageStatistic"
+#define APP_BAILIAN_USAGE_URL \
+    "https://bailian-cs.console.aliyun.com/cli/api.json?action=BroadScopeAspnGateway" \
+    "&product=sfm_bailian&api=" APP_BAILIAN_USAGE_API
 
 // ---------------- zcode 用量（智谱 GLM Coding Plan，国内版） ----------------
 #define APP_ZCODE_URL \

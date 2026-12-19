@@ -302,33 +302,39 @@ static void send_portal_page(int sock)
     // ---- 卡 2：火山方舟密钥 ----
     char ak[USAGE_ARK_AK_MAX] = { 0 }, sk[USAGE_ARK_SK_MAX] = { 0 },
          host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 },
-         title[USAGE_ARK_TITLE_MAX] = { 0 };
+         akind[USAGE_ARK_KIND_MAX] = { 0 };
     usage_store_get_ark(ak, sizeof(ak), sk, sizeof(sk), host, sizeof(host));
     usage_store_get_ark_plan(plan, sizeof(plan));
-    usage_store_get_ark_title(title, sizeof(title));
+    usage_store_get_ark_kind(akind, sizeof(akind));
     if (!host[0]) host[0] = '\0';   // 留空用固件默认
+    bool is_agent = strcmp(akind, "agent") == 0;
     send_frag(sock,
-        "<div class='card'><h2>2. 火山方舟（Coding Plan 用量）</h2>"
+        "<div class='card'><h2>2. 火山方舟（用量）</h2>"
         "<input id='ak' value='%s' placeholder='AccessKey (AK)'>"
         "<input id='sk' type='password' value='%s' placeholder='SecretKey (SK)'>"
         "<input id='host' value='%s' placeholder='Host（可留空）'>"
-        "<input id='title' value='%s' maxlength='31' "
-        "placeholder='页面大标题（默认 Coding Plan）'>"
+        "<label class='hint'>套餐类型（第一行大字固定显示它）</label>"
+        "<select id='akind'>"
+        "<option value='coding'%s>Coding Plan</option>"
+        "<option value='agent'%s>Agent Plan</option>"
+        "</select>"
         "<input id='plan' value='%s' maxlength='31' placeholder='套餐标签（默认 pro）'>"
         "<button onclick=\"saveark()\">保存火山密钥</button>"
         "<div class='msg' id='amsg'></div>"
         "<p class='hint'>火山引擎控制台 → 访问控制 IAM → API 访问密钥。"
-        "用量接口与 pc-monitor bridge 相同（V4 签名）。"
-        "大标题留空恢复默认，过长时设备自动缩小字号。</p>"
+        "用量接口与 pc-monitor bridge 相同（V4 签名）："
+        "Coding Plan 走 GetCodingPlanUsage，Agent Plan 走 GetAFPUsage，选错会自动回退另一个。"
+        "第一行大字就是所选套餐，过长时设备自动缩小字号。</p>"
         "<script>function saveark(){"
         "fetch('/ark',{method:'POST',body:"
         "'ak='+encodeURIComponent(document.getElementById('ak').value)"
         "+'&sk='+encodeURIComponent(document.getElementById('sk').value)"
         "+'&host='+encodeURIComponent(document.getElementById('host').value)"
-        "+'&title='+encodeURIComponent(document.getElementById('title').value)"
+        "+'&kind='+document.getElementById('akind').value"
         "+'&plan='+encodeURIComponent(document.getElementById('plan').value)});"
         "document.getElementById('amsg').textContent='已保存 ✓'}</script></div>",
-        ak, sk, host, title, plan);
+        ak, sk, host, is_agent ? "" : " selected", is_agent ? " selected" : "",
+        plan);
 
     // ---- 卡 3：智谱 API Key ----
     char zkey[USAGE_ZCODE_KEY_MAX] = { 0 }, zplan[USAGE_ZCODE_PLAN_MAX] = { 0 };
@@ -351,22 +357,37 @@ static void send_portal_page(int sock)
         "document.getElementById('zmsg').textContent='已保存 ✓'}</script></div>",
         zkey, zplan);
 
-    // ---- 卡 4：阿里云百炼 Coding Plan（AK/SK 自动换取控制台令牌） ----
+    // ---- 卡 4：阿里云百炼（Token Plan / Coding Plan，AK/SK 换控制台令牌） ----
+    char bkind[USAGE_BAILIAN_KIND_MAX] = { 0 };
+    char btag[USAGE_BAILIAN_TAG_MAX] = { 0 };
+    usage_store_get_bailian_kind(bkind, sizeof(bkind));
+    usage_store_get_bailian_tag(btag, sizeof(btag));
+    bool is_token = strcmp(bkind, "coding") != 0;
+    send_frag(sock,
+        "<div class='card'><h2>4. 阿里云百炼（用量）</h2>"
+        "<input id='bak' type='password' placeholder='AccessKey ID（留空则不改）' autocomplete=off>"
+        "<input id='bsk' type='password' placeholder='AccessKey Secret（留空则不改）'>"
+        "<label class='hint'>套餐类型（显示在第一行大字）</label>"
+        "<select id='bkind'>"
+        "<option value='token'%s>Token Plan</option>"
+        "<option value='coding'%s>Coding Plan</option>"
+        "</select>"
+        "<input id='btag' value='%s' maxlength='15' placeholder='自定义标签（留空不显示；第一个标签固定是 阿里云百炼）'>",
+        is_token ? " selected" : "", is_token ? "" : " selected", btag);
+    // 后半段单独发：send_frag 的静态缓冲只有 2048 字节，整卡一次拼会截断
     send_lit(sock,
-        "<div class='card'><h2>4. 阿里云百炼 Coding Plan</h2>"
-        "<input id='bak' type='password' placeholder='AccessKey ID' autocomplete=off>"
-        "<input id='bsk' type='password' placeholder='AccessKey Secret'>"
-        "<button onclick=\"savebailian()\">保存百炼密钥</button>"
+        "<button onclick=\"savebailian()\">保存百炼配置</button>"
         "<div class='msg' id='bmsg'></div>"
-        "<p class='hint'>查询 5 小时 / 每周 / 每月真实请求额度。"
+        "<p class='hint'>Token Plan：整页一块＝「本月」+ 进度条 + 三角位置 + 百分比 + 已用/总额 + 距重置时间。"
+        "Coding Plan：按接口返回的窗口逐行显示已用/总额与重置倒计时。"
+        "页面显示：第一行大字＝所选套餐，下面标签行＝阿里云百炼 / 自定义标签 / 状态。"
         "建议使用最小权限 RAM 子账号，密钥不回显。</p>"
-        "<script>function savebailian(){"
-        "var m=document.getElementById('bmsg');"
-        "var ak=document.getElementById('bak').value;"
-        "var sk=document.getElementById('bsk').value;"
-        "if(!ak||!sk){m.textContent='请填写 AK 和 SK';return}"
+        "<script>function savebailian(){var m=document.getElementById('bmsg');"
         "fetch('/bailian',{method:'POST',body:"
-        "'bak='+encodeURIComponent(ak)+'&bsk='+encodeURIComponent(sk)})"
+        "'bak='+encodeURIComponent(document.getElementById('bak').value)"
+        "+'&bsk='+encodeURIComponent(document.getElementById('bsk').value)"
+        "+'&kind='+encodeURIComponent(document.getElementById('bkind').value)"
+        "+'&tag='+encodeURIComponent(document.getElementById('btag').value)})"
         ".then(r=>{m.textContent=r.ok?'已保存 ✓':'保存失败'})"
         ".catch(()=>{m.textContent='保存失败，请重试'})}</script></div>");
 
@@ -562,27 +583,25 @@ static void handle_save(int sock, const char *body)
 static void handle_ark(int sock, const char *body)
 {
     char ak[USAGE_ARK_AK_MAX] = { 0 }, sk[USAGE_ARK_SK_MAX] = { 0 },
-         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 },
-         title[USAGE_ARK_TITLE_MAX] = { 0 };
+         host[USAGE_ARK_HOST_MAX] = { 0 }, plan[USAGE_ARK_PLAN_MAX] = { 0 };
     // 字段在请求体中缺失（body 不完整）时保留 NVS 原值，防止误清空；
-    // 字段存在但为空则是表单本意（host/title/plan 可留空恢复默认）。
+    // 字段存在但为空则是表单本意（host/plan 可留空恢复默认）。
     bool has_ak = form_get(body, "ak", ak, sizeof(ak));
     bool has_sk = form_get(body, "sk", sk, sizeof(sk));
     bool has_host = form_get(body, "host", host, sizeof(host));
     bool has_plan = form_get(body, "plan", plan, sizeof(plan));
-    bool has_title = form_get(body, "title", title, sizeof(title));
+    char kind[USAGE_ARK_KIND_MAX] = { 0 };   // 不在请求体里就保留原选择
+    bool has_kind = form_get(body, "kind", kind, sizeof(kind));
     char oak[USAGE_ARK_AK_MAX] = { 0 }, osk[USAGE_ARK_SK_MAX] = { 0 },
-         ohost[USAGE_ARK_HOST_MAX] = { 0 }, oplan[USAGE_ARK_PLAN_MAX] = { 0 },
-         otitle[USAGE_ARK_TITLE_MAX] = { 0 };
+         ohost[USAGE_ARK_HOST_MAX] = { 0 }, oplan[USAGE_ARK_PLAN_MAX] = { 0 };
     usage_store_get_ark(oak, sizeof(oak), osk, sizeof(osk),
                         ohost, sizeof(ohost));
     usage_store_get_ark_plan(oplan, sizeof(oplan));
-    usage_store_get_ark_title(otitle, sizeof(otitle));
     usage_store_set_ark(has_ak ? ak : oak,
                         has_sk ? sk : osk,
                         has_host ? host : ohost);
     usage_store_set_ark_plan(has_plan ? plan : oplan);
-    usage_store_set_ark_title(has_title ? title : otitle);
+    if (has_kind && kind[0]) usage_store_set_ark_kind(kind);
     usage_store_get_ark(oak, sizeof(oak), osk, sizeof(osk),
                         ohost, sizeof(ohost));
     ESP_LOGI(TAG, "火山密钥已保存 (ak len %u sk len %u)",
@@ -619,12 +638,22 @@ static void handle_bailian(int sock, const char *body)
     char sk[USAGE_BAILIAN_SK_MAX] = { 0 };
     bool has_ak = form_get(body, "bak", ak, sizeof(ak));
     bool has_sk = form_get(body, "bsk", sk, sizeof(sk));
-    char old_ak[USAGE_BAILIAN_AK_MAX] = { 0 };
-    char old_sk[USAGE_BAILIAN_SK_MAX] = { 0 };
-    usage_store_get_bailian(old_ak, sizeof(old_ak), old_sk, sizeof(old_sk));
-    usage_store_set_bailian(has_ak ? ak : old_ak, has_sk ? sk : old_sk);
-    ESP_LOGI(TAG, "百炼密钥已保存 (ak=%d sk=%d)", has_ak, has_sk);
-    memset(old_sk, 0, sizeof(old_sk));
+    // 密钥两个都填才覆盖，留空表示只改页面文案
+    if (has_ak && has_sk && ak[0] && sk[0]) {
+        usage_store_set_bailian(ak, sk);
+        ESP_LOGI(TAG, "百炼密钥已更新");
+    }
+    memset(sk, 0, sizeof(sk));
+
+    char kind[USAGE_BAILIAN_KIND_MAX];
+    if (form_get(body, "kind", kind, sizeof(kind))) {
+        usage_store_set_bailian_kind(kind);
+    }
+    char tag[USAGE_BAILIAN_TAG_MAX];
+    if (form_get(body, "tag", tag, sizeof(tag))) {
+        usage_store_set_bailian_tag(tag);
+    }
+    ESP_LOGI(TAG, "百炼配置已保存（含文案）");
     static const char ok[] = "OK";
     send_response(sock, 200, "text/plain", ok, sizeof(ok) - 1);
 }

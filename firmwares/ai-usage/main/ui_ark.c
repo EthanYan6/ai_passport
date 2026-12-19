@@ -1,12 +1,13 @@
 // main/ui_ark.c —— 火山方舟用量页实现
 //
 // 布局（页容器 240x262，深色底）：
-//   大标题（门户可配，缺省 "Coding Plan"，宽度受限自动降字号）
+//   大标题（门户可配；留空则显示所选套餐类型 Coding Plan / Agent Plan，宽度受限自动降字号）
 //   + 火山方舟/套餐 chips（套餐 chip 宽度随内容自适应）
 //   3 个窗口行：标题 + 右侧重置倒计时 + 进度条 + 百分比 + 三角位置标记
 #include "ui_ark.h"
 #include "ui_common.h"
 #include "usage_store.h"
+#include "app_config.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +29,14 @@ static lv_obj_t *s_marker[ARK_WINDOWS];
 
 static void set_title_font(const char *title);
 
+// 第一行大字内容：固定显示配网页选的套餐类型（不再支持自定义标题）
+static void ark_title_text(char *out, size_t len)
+{
+    char kind[USAGE_ARK_KIND_MAX];
+    usage_store_get_ark_kind(kind, sizeof(kind));
+    strlcpy(out, strcmp(kind, "agent") == 0 ? APP_ARK_TITLE_AGENT : APP_ARK_TITLE_CODING, len);
+}
+
 void ui_ark_build(lv_obj_t *p)
 {
     static const char *const win_titles[ARK_WINDOWS] = {
@@ -35,8 +44,8 @@ void ui_ark_build(lv_obj_t *p)
     static const lv_point_precise_t marker_points[] = {
         { 0, 6 }, { 4, 0 }, { 8, 6 }, { 0, 6 }};
 
-    // 页面切换会销毁重建本页：标题重读 NVS（配网门户可能改过）
-    usage_store_get_ark_title(s_title_txt, sizeof(s_title_txt));
+    // 页面切换会销毁重建本页：标题重读 NVS（配网门户可能改过套餐类型/标题）
+    ark_title_text(s_title_txt, sizeof(s_title_txt));
     s_plan_last[0] = '\0';
 
     s_title = ui_put_label(p, s_title_txt, 10, 0, &lv_font_montserrat_40, C_TEXT);
@@ -136,7 +145,14 @@ void ui_ark_render(const ark_data_t *d, long elapsed_s)
 {
     bool ok = d->valid && d->err == 0;
 
-    set_title_font(s_title_txt);
+    // 配网页可能改了套餐类型或标题，不重建页面也要生效
+    char title[USAGE_ARK_TITLE_MAX];
+    ark_title_text(title, sizeof(title));
+    if (strcmp(title, s_title_txt) != 0) {
+        strlcpy(s_title_txt, title, sizeof(s_title_txt));
+        lv_label_set_text(s_title, s_title_txt);
+        set_title_font(s_title_txt);
+    }
 
     const char *plan = d->plan[0] ? d->plan : "--";
     if (strcmp(plan, s_plan_last) != 0) {

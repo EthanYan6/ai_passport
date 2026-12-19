@@ -13,12 +13,18 @@
 #define USAGE_ARK_HOST_MAX 96
 #define USAGE_ARK_PLAN_MAX 32
 #define USAGE_ARK_TITLE_MAX 32
+#define USAGE_ARK_KIND_MAX 8
 #define USAGE_ZCODE_KEY_MAX 128
 #define USAGE_ZCODE_PLAN_MAX 32
 #define USAGE_ZCODE_JWT_MAX 1024
 #define USAGE_ZCODE_DEVID_MAX 40
 #define USAGE_BAILIAN_AK_MAX 128
 #define USAGE_BAILIAN_SK_MAX 128
+#define USAGE_BAILIAN_KIND_MAX 8
+#define USAGE_BAILIAN_TAG_MAX 16
+#define USAGE_BAILIAN_LABEL_MAX 16
+#define USAGE_BAILIAN_LABELS 3
+#define USAGE_BAILIAN_WS_MAX 40
 
 // NVS 初始化（nvs_flash_init + 满表擦除恢复）。启动时先调一次。
 esp_err_t usage_store_init(void);
@@ -38,9 +44,12 @@ esp_err_t usage_store_set_ark(const char *ak, const char *sk, const char *host);
 esp_err_t usage_store_get_ark_plan(char *plan, size_t plan_len);
 esp_err_t usage_store_set_ark_plan(const char *plan);
 
-// 页面大标题：门户手填，缺省 "Coding Plan"；页内宽度受限自动降字号
+// 页面大标题：门户手填，留空则显示套餐类型（Coding Plan / Agent Plan）
 esp_err_t usage_store_get_ark_title(char *title, size_t title_len);
 esp_err_t usage_store_set_ark_title(const char *title);
+// 套餐类型："coding"（GetCodingPlanUsage）/ "agent"（GetAFPUsage）
+esp_err_t usage_store_get_ark_kind(char *kind, size_t kind_len);
+esp_err_t usage_store_set_ark_kind(const char *kind);
 bool usage_store_has_ark(void);
 
 // ---------------- 智谱 zcode API Key（命名空间 "zcode"） ----------------
@@ -63,6 +72,20 @@ esp_err_t usage_store_get_bailian(char *ak, size_t ak_len,
                                   char *sk, size_t sk_len);
 esp_err_t usage_store_set_bailian(const char *ak, const char *sk);
 bool usage_store_has_bailian(void);
+
+// 页面显示（门户可改，存 NVS）：
+// kind = 套餐类型，第一行大字（"token" → Token Plan / "coding" → Coding Plan）
+// tag  = 标签行里的自定义小标签（空 = 不显示；第一个标签固定是"阿里云百炼"）
+// 行名 = 三个额度档位的名称（空 = 用接口推出来的窗口名）
+esp_err_t usage_store_get_bailian_kind(char *kind, size_t kind_len);
+esp_err_t usage_store_set_bailian_kind(const char *kind);
+esp_err_t usage_store_get_bailian_tag(char *tag, size_t tag_len);
+esp_err_t usage_store_set_bailian_tag(const char *tag);
+esp_err_t usage_store_get_bailian_label(int idx, char *label, size_t label_len);
+esp_err_t usage_store_set_bailian_label(int idx, const char *label);
+// 业务空间 ID（llm-xxxxxxxx），查"模型用量"统计必须带，留空则不查
+esp_err_t usage_store_get_bailian_ws(char *ws, size_t ws_len);
+esp_err_t usage_store_set_bailian_ws(const char *ws);
 
 // ---------------- 刷新间隔（命名空间 "ui"，秒） ----------------
 uint32_t usage_store_get_refresh_s(void);

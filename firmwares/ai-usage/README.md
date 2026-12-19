@@ -1,10 +1,10 @@
 # AI 用量胸牌（ai-usage）
 
-在 ESP32-C3 + 1.69" 彩屏胸牌上周期显示火山方舟、智谱 zcode、阿里云百炼 Coding Plan 与多台 SSH 服务器用量。
+在 ESP32-C3 + 1.69" 彩屏胸牌上周期显示火山方舟（Coding Plan / Agent Plan）、智谱 zcode、阿里云百炼（Token Plan / Coding Plan）与多台 SSH 服务器用量。
 
 - 方舟：显示 Token 用量、限额、百分比与用量进度条
 - 智谱 zcode：显示 5 小时窗口、每周限额与月度 MCP 调用次数
-- 阿里云百炼：显示 Coding Plan 的 5 小时、每周、每月三档真实请求额度
+- 阿里云百炼：Token Plan 显示 5 小时 / 每周 / 每月三档已用百分比与重置倒计时，Coding Plan 显示三档已用 / 总额度
 - 服务器：经 wolfSSH 登录执行一条采集命令（/proc/stat 两次采样算 CPU、/proc/meminfo、df 根分区、docker ps），显示 CPU、内存、磁盘占用与 Docker 容器列表（名称/状态/端口映射，长按上/下翻容器页）
 - 每屏自动轮播、OK 手动换页、OK 长按暂停、30 秒～30 分钟可选自动刷新
 - 手机扫码进入 Captive Portal，配置 WiFi、各服务凭据、服务器与刷新间隔
@@ -29,7 +29,9 @@ idf.py -p COMx flash monitor
 
 ### 火山方舟
 
-填写 Access Key ID / Secret Access Key（AK/SK），可修改 Host、页面大标题与套餐标签。页面大标题默认 `Coding Plan`，留空恢复默认，过长时设备自动缩小字号；套餐标签默认 `pro`，接口返回 PlanType 时以接口为准。设备通过 V4 签名查询用量，已保存的密钥不会回显。
+填写 Access Key ID / Secret Access Key（AK/SK），可修改 Host、套餐类型（Coding Plan / Agent Plan）、页面大标题与套餐标签。设备通过 V4 签名查询用量，已保存的密钥不会回显。
+
+套餐类型存于设备，决定第一行大字与优先查询的接口：Coding Plan 先查 `GetCodingPlanUsage`，Agent Plan 先查 `GetAFPUsage`（默认 Agent Plan）；选错不会白屏，另一种接口会自动兜底，串口日志会打印「回退」。页面大标题留空时第一行直接显示所选套餐类型，填了则用自定义标题（过长自动缩小字号）；套餐标签默认 `pro`，接口返回 PlanType 时以接口为准。
 
 ### 智谱 zcode
 
@@ -38,9 +40,14 @@ idf.py -p COMx flash monitor
 - **GLM Coding Plan（Lite/Pro/Max）**：填写国内版智谱开放平台 API Key，设备查询 quota/limit 接口的窗口用量（近 5 小时 / 每周 / MCP 月度）。套餐标签为选填的兜底显示文案。
 - **ZCode Start Plan（体验套餐）**：无需填 Key。设备 zcode 页在未登录时显示登录二维码，手机扫码完成 BigModel 账号登录后，自动通过 ZCode 会话查询按模型分桶的每日额度（GLM-5.3 / GLM-5.3-Flash 等）。会话令牌过期后页面会再次出现二维码，扫一次即可续期。
 
-### 阿里云百炼 Coding Plan
+### 阿里云百炼（Token Plan / Coding Plan）
 
-填写阿里云 OpenAPI `AccessKey ID` 和 `AccessKey Secret`。设备按官方 `bailian-cli` 的流程，先用 AK/SK 换取控制台访问令牌，再查询有效 Coding Plan 实例的三档额度；页面直接显示接口返回的已用次数与总次数，不硬编码套餐上限。
+填写阿里云 OpenAPI `AccessKey ID` 和 `AccessKey Secret`。设备按官方 `bailian-cli` 的流程，先用 AK/SK 换取控制台访问令牌，再按配网页选的套餐类型查询：Token Plan 走 `zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage`（默认），Coding Plan 走 `queryCodingPlanInstanceInfoV2`。选错同样会自动兜底另一种接口。
+
+- **Token Plan**：接口只给每个窗口的已用百分比（0~1）与重置时间，页面显示为 `42%` 和 `2h10m` 这种形式，三个档位按窗口长度自动排序（5 小时 / 每周 / 每月）。
+- **Coding Plan**：显示有效实例的三档已用次数 / 总次数，不硬编码套餐上限。
+
+页面上第一行大字就是套餐类型（Token Plan / Coding Plan），下面第一个标签固定为“阿里云百炼”，中间标签可自定义（留空不显示），第三档为状态（LIVE / NO KEY / ERROR / WAIT）；三个档位名称也能在门户里改名。
 
 这里的 AK/SK 不是 `sk-sp-*` 模型 API Key。建议使用仅授予百炼控制台所需权限的 RAM 子账号，已保存凭据不会回显，也不会写入日志。
 
@@ -52,7 +59,7 @@ idf.py -p COMx flash monitor
 
 1. 火山方舟
 2. 智谱 zcode
-3. 阿里云百炼 Coding Plan
+3. 阿里云百炼（Token Plan / Coding Plan）
 4. SSH 服务器 ×N
 5. 设置页（刷新间隔 / 重新配网）
 
@@ -77,7 +84,7 @@ main/
   time_sync.c          SNTP 对时
   ui_ark.c             方舟页
   ui_zcode.c           zcode 页
-  ui_bailian.c         百炼 Coding Plan 页
+  ui_bailian.c         百炼页（Token Plan / Coding Plan）
   ui_server.c          服务器页
   ui_settings.c        设置页
   ui_provision.c       配网页
